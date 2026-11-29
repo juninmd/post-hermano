@@ -43,6 +43,8 @@ export const CommandPalette: React.FC<Props> = ({ open, onClose, toggleTheme }) 
         onClose={onClose}
         commands={commands}
         label="Buscar comandos"
+        // A busca difusa do 2.16 quebra o r�tulo em <mark>; o filtro simples mant�m o texto inteiro.
+        fuzzy={false}
         placeholder="Digite um comando ou o nome de uma requisição"
       />
     </div>
