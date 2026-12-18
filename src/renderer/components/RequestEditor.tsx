@@ -366,7 +366,6 @@ export const RequestEditor = observer(() => {
                 <HeadersGrid>
                     <HeaderRow $label>
                         <ColLabel>Key</ColLabel>
-                        <ColLabel style={{ width: 100, flex: 'none' }}>Type</ColLabel>
                         <ColLabel>Value</ColLabel>
                         <ColAction></ColAction>
                     </HeaderRow>
@@ -599,6 +598,7 @@ export const RequestEditor = observer(() => {
                 <HeadersGrid>
                     <HeaderRow $label>
                         <ColLabel>Key</ColLabel>
+                        <ColLabel style={{ width: 100, flex: 'none' }}>Type</ColLabel>
                         <ColLabel>Value</ColLabel>
                         <ColAction></ColAction>
                     </HeaderRow>
@@ -720,7 +720,7 @@ export const RequestEditor = observer(() => {
                 multiline
                 value={testScript}
                 onChange={(e) => setTestScript(e.target.value)}
-                placeholder={'// Write your tests here\n// pm.test("Status code is 200", function () {\n//     pm.response.to.have.status(200);\n// });'}
+                placeholder={'// Write your tests here\n// pm.test("Status code is 200", function () {\n//     pm.expect(pm.response.code).to.equal(200);\n// });'}
               />
            </BodyEditor>
         )}
