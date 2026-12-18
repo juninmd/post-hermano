@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { Button, Dialog, Tabs, TextField } from '@juninmd/sonido';
 import { requestStore } from '../stores/RequestStore';
 import { generateCurl, generateFetch, RequestData } from '../utils/codeGenerator';
+import { appendQueryParam } from '../utils/queryParam';
 import { observer } from 'mobx-react-lite';
 import { base64Utf8 } from '../utils/base64';
 
@@ -71,8 +72,7 @@ export const CodeSnippetModal = observer(({ onClose }: Props) => {
           if (auth.apiKey.addTo === 'header') {
               finalHeaders.push({ key: auth.apiKey.key, value: auth.apiKey.value });
           } else if (auth.apiKey.addTo === 'query') {
-              const separator = finalUrl.includes('?') ? '&' : '?';
-              finalUrl = `${finalUrl}${separator}${auth.apiKey.key}=${encodeURIComponent(auth.apiKey.value)}`;
+              finalUrl = appendQueryParam(finalUrl, auth.apiKey.key, auth.apiKey.value);
           }
       }
 
