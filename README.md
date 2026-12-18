@@ -158,7 +158,6 @@ Os testes cobrem store, editor, resposta, sidebar, paleta, gerador de código e 
 | `sast.yml` | Análise estática (Semgrep), em modo relatório |
 | `security.yml` | Varredura de segredos com Gitleaks |
 | `release-drafter.yml` | Mantém o rascunho de release a partir de PRs |
-| `dependabot-auto-merge.yml` | Auto-merge de PRs do Dependabot com checks verdes |
 
 Não há workflow que compile ou publique instaladores; o `tauri:build` é local.
 
