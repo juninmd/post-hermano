@@ -299,7 +299,7 @@ const ResponseViewerBody = observer(() => {
                         <Badge appearance="soft" dot tone={test.passed ? 'success' : 'danger'}>
                           {test.passed ? 'PASS' : 'FAIL'}
                         </Badge>
-                        {test.message && <span> - {test.message}</span>}
+                        {test.error && <span> - {test.error}</span>}
                     </TestResultItem>
                 ))}
             </TestResultsList>

@@ -12,6 +12,13 @@ export interface QueryParam {
   value: string;
 }
 
+const ensureEmptyHeaderRow = (headers: Header[]): Header[] => {
+  if (headers.length === 0 || headers[headers.length - 1].key || headers[headers.length - 1].value) {
+    headers.push({ key: '', value: '' });
+  }
+  return headers;
+};
+
 export interface Auth {
   type: 'none' | 'basic' | 'bearer' | 'apikey';
   username?: string;
@@ -142,48 +149,61 @@ export class RequestTab {
     this.updateAuthHeader();
   }
 
-  private updateContentTypeHeader() {
-    let newHeaders = this.headers.filter(h => h.key.toLowerCase() !== 'content-type');
+  private autoAuthHeader(): Header | null {
+    if (this.auth.type === 'basic') {
+      const token = base64Utf8(`${this.auth.username || ''}:${this.auth.password || ''}`);
+      return { key: 'Authorization', value: `Basic ${token}` };
+    }
+    if (this.auth.type === 'bearer') {
+      return { key: 'Authorization', value: `Bearer ${this.auth.token || ''}` };
+    }
+    return null;
+  }
 
+  private autoContentType(): Header | null {
     if (this.bodyType === 'json') {
-      newHeaders.unshift({ key: 'Content-Type', value: 'application/json' });
-    } else if (this.bodyType === 'x-www-form-urlencoded') {
-        newHeaders.unshift({ key: 'Content-Type', value: 'application/x-www-form-urlencoded' });
+      return { key: 'Content-Type', value: 'application/json' };
     }
-
-    if (newHeaders.length === 0 || (newHeaders[newHeaders.length - 1].key || newHeaders[newHeaders.length - 1].value)) {
-       newHeaders.push({ key: '', value: '' });
+    if (this.bodyType === 'x-www-form-urlencoded') {
+      return { key: 'Content-Type', value: 'application/x-www-form-urlencoded' };
     }
+    return null;
+  }
 
-    this.headers = newHeaders;
+  private updateContentTypeHeader() {
+    const newHeaders = this.headers.filter(h => h.key.toLowerCase() !== 'content-type');
+    const contentType = this.autoContentType();
+    if (contentType) newHeaders.unshift(contentType);
+    this.headers = ensureEmptyHeaderRow(newHeaders);
   }
 
   private updateAuthHeader() {
-    let newHeaders = this.headers.filter(h => h.key.toLowerCase() !== 'authorization');
+    const newHeaders = this.headers.filter(h => h.key.toLowerCase() !== 'authorization');
+    const authHeader = this.autoAuthHeader();
+    if (authHeader) newHeaders.unshift(authHeader);
+    this.headers = ensureEmptyHeaderRow(newHeaders);
+  }
 
-    if (this.auth.type === 'basic') {
-      const token = base64Utf8(`${this.auth.username || ''}:${this.auth.password || ''}`);
-      newHeaders.unshift({ key: 'Authorization', value: `Basic ${token}` });
-    } else if (this.auth.type === 'bearer') {
-      newHeaders.unshift({ key: 'Authorization', value: `Bearer ${this.auth.token || ''}` });
-    }
-
-    if (newHeaders.length === 0 || (newHeaders[newHeaders.length - 1].key || newHeaders[newHeaders.length - 1].value)) {
-       newHeaders.push({ key: '', value: '' });
-    }
-
-    this.headers = newHeaders;
+  /** Restores saved headers verbatim and only fills auto headers that are missing. */
+  restoreHeaders(saved?: Header[]) {
+    const newHeaders = (saved || []).map(h => ({ ...h }));
+    const has = (key: string) => newHeaders.some(h => h.key.toLowerCase() === key);
+    const authHeader = this.autoAuthHeader();
+    if (authHeader && !has('authorization')) newHeaders.unshift(authHeader);
+    const contentType = this.autoContentType();
+    if (contentType && !has('content-type')) newHeaders.unshift(contentType);
+    this.headers = ensureEmptyHeaderRow(newHeaders);
   }
 
   private parseQueryParams() {
-    let searchPart = '';
     const queryIndex = this.url.indexOf('?');
-    if (queryIndex !== -1) {
-        searchPart = this.url.substring(queryIndex + 1);
-    }
+    const hashIndex = this.url.indexOf('#');
+    const searchPart = queryIndex !== -1 && (hashIndex === -1 || queryIndex < hashIndex)
+      ? this.url.substring(queryIndex + 1, hashIndex === -1 ? undefined : hashIndex)
+      : '';
 
     if (!searchPart) {
-       if (this.queryParams.length > 1 || (this.queryParams[0].key || this.queryParams[0].value)) {
+       if (this.queryParams.length !== 1 || this.queryParams[0]?.key || this.queryParams[0]?.value) {
            this.queryParams = [{ key: '', value: '' }];
        }
        return;
@@ -201,26 +221,25 @@ export class RequestTab {
   }
 
   private updateUrlFromParams() {
-      const validParams = this.queryParams.filter(p => p.key || p.value);
-
-      const queryIndex = this.url.indexOf('?');
-      let baseUrl = this.url;
-      if (queryIndex !== -1) {
-          baseUrl = this.url.substring(0, queryIndex);
-      }
+      const validParams = this.queryParams.filter(p => p.key);
+      const hashIndex = this.url.indexOf('#');
+      const hash = hashIndex !== -1 ? this.url.slice(hashIndex) : '';
+      const beforeHash = hashIndex !== -1 ? this.url.slice(0, hashIndex) : this.url;
+      const queryIndex = beforeHash.indexOf('?');
+      const baseUrl = queryIndex !== -1 ? beforeHash.substring(0, queryIndex) : beforeHash;
 
       if (validParams.length === 0) {
-          this.url = baseUrl;
+          this.url = `${baseUrl}${hash}`;
           return;
       }
 
       const searchParams = new URLSearchParams();
       validParams.forEach(p => {
-          if (p.key) searchParams.append(p.key, p.value);
+          searchParams.append(p.key, p.value);
       });
 
       const queryString = searchParams.toString();
-      this.url = `${baseUrl}?${queryString}`;
+      this.url = `${baseUrl}?${queryString}${hash}`;
   }
 }
 
@@ -323,13 +342,13 @@ export class RequestStore {
                       // Restore state
                       if (t.method) tab.setMethod(t.method);
                       if (t.url) tab.setUrl(t.url);
-                      if (t.headers) tab.setHeaders(t.headers);
                       if (t.queryParams) tab.setQueryParams(t.queryParams);
                       if (t.body) tab.setBody(t.body);
                       if (t.bodyFormData) tab.setBodyFormData(t.bodyFormData);
                       if (t.bodyUrlEncoded) tab.setBodyUrlEncoded(t.bodyUrlEncoded);
                       if (t.bodyType) tab.setBodyType(t.bodyType);
                       if (t.auth) tab.setAuth(t.auth);
+                      tab.restoreHeaders(t.headers);
                       if (t.preRequestScript) tab.setPreRequestScript(t.preRequestScript);
                       if (t.testScript) tab.setTestScript(t.testScript);
                       tab.name = t.name || 'New Request';
@@ -684,17 +703,12 @@ export class RequestStore {
     this.setMethod(item.method);
     this.setUrl(item.url);
 
-    if (item.headers && item.headers.length > 0) {
-      this.setHeaders([...item.headers, { key: '', value: '' }]);
-    } else {
-      this.setHeaders([{ key: '', value: '' }]);
-    }
-
     this.setBody(item.body || '');
     this.setBodyType(item.bodyType || 'text');
     this.setBodyFormData(item.bodyFormData || [{ key: '', value: '', type: 'text' }]);
     this.setBodyUrlEncoded(item.bodyUrlEncoded || [{ key: '', value: '' }]);
     this.setAuth(item.auth || { type: 'none' });
+    this.activeTab.restoreHeaders(item.headers);
     this.setPreRequestScript(item.preRequestScript || '');
     this.setTestScript(item.testScript || '');
   }

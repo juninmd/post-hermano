@@ -94,7 +94,7 @@ describe('ResponseViewer', () => {
                 headers: {},
                 testResults: [
                     { name: 'Test 1', passed: true },
-                    { name: 'Test 2', passed: false, message: 'Expected 200' }
+                    { name: 'Test 2', passed: false, error: 'Expected 200' }
                 ]
             };
         });

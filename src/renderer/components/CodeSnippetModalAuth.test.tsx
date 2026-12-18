@@ -99,8 +99,24 @@ describe('CodeSnippetModal Auth Coverage', () => {
 
         await waitFor(() => {
             const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
-            // The logic inside uses encodeURIComponent
             expect(textarea.value).toContain('http://example.com?foo=bar&api_key=12345');
+        });
+    });
+
+    it('should keep the fragment and encode the API Key when appending to Query', async () => {
+        runInAction(() => {
+            requestStore.setUrl('http://example.com/path?foo=bar#section');
+            requestStore.setAuth({
+                type: 'apikey',
+                apiKey: { key: 'api key', value: 'a b&c', addTo: 'query' }
+            });
+        });
+
+        render(<CodeSnippetModal onClose={() => {}} />);
+
+        await waitFor(() => {
+            const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+            expect(textarea.value).toContain('http://example.com/path?foo=bar&api%20key=a%20b%26c#section');
         });
     });
 });
